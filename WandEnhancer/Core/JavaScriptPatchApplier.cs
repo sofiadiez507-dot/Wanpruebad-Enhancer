@@ -1,81 +1,49 @@
 using System;
-using System.IO;
-using System.Linq;
+using System.Collections.Generic;
 using WandEnhancer.Core.Js;
-using WandEnhancer.Models;
 
 namespace WandEnhancer.Core
 {
-    internal sealed class JavaScriptPatchApplier
+    public static class JavaScriptPatchApplier
     {
-        private readonly Action<string, ELogType> _logger;
-
-        public JavaScriptPatchApplier(Action<string, ELogType> logger)
+        public static string Apply(string source, IEnumerable<EnhancerConfig.PatchEntry> patches)
         {
-            _logger = logger;
-        }
-
-        public string Apply(string fileName, string source, EnhancerConfig.PatchEntry patch, EPatchType patchType, out bool patchApplied)
-        {
-            patchApplied = false;
-            if (patch.Applied || !CanSearchFile(fileName, patch))
-            {
+            if (string.IsNullOrEmpty(source) || patches == null)
                 return source;
+
+            var edits = new List<JsEdit>();
+            foreach (var patch in patches)
+            {
+                if (patch == null)
+                    continue;
+
+                if (patch.Locate != null)
+                {
+                    var cursor = new JsCursor(source);
+                    int offset = patch.Locate(cursor);
+                    if (offset >= 0 && !string.IsNullOrEmpty(patch.Pattern))
+                    {
+                        edits.Add(new JsEdit(offset, patch.Pattern.Length, patch.Replacement ?? string.Empty));
+                        patch.Applied = true;
+                        patch.IsResolved = true;
+                    }
+                }
+                else if (!string.IsNullOrEmpty(patch.Pattern))
+                {
+                    int idx = source.IndexOf(patch.Pattern, StringComparison.Ordinal);
+                    if (idx >= 0)
+                    {
+                        edits.Add(new JsEdit(idx, patch.Pattern.Length, patch.Replacement ?? string.Empty));
+                        patch.Applied = true;
+                        patch.IsResolved = true;
+                    }
+                }
             }
 
-            patch.CapabilityDetected |= ContainsAny(source, patch.CapabilityHints);
-            if (!ContainsAny(source, patch.SearchHints))
-            {
+            if (edits.Count == 0)
                 return source;
-            }
 
-            string label = FormatLabel(patchType, patch);
-            JsEdit[] edits;
-            try
-            {
-                edits = patch.Locate(new JsCursor(source));
-            }
-            catch (Exception e)
-            {
-                throw new Exception($"[ENHANCER] [{label}] {e.Message}. The version may not be supported.", e);
-            }
-
-            if (edits == null || edits.Length == 0)
-            {
-                return source;
-            }
-
-            _logger($"[ENHANCER] [{label}] Found target in: {Path.GetFileName(fileName)}", ELogType.Info);
-            foreach (var edit in edits.OrderByDescending(edit => edit.Start))
-            {
-                source = edit.ApplyTo(source);
-            }
-
-            _logger($"[ENHANCER] [{label}] Patch applied", ELogType.Success);
-            patch.Applied = true;
-            patchApplied = true;
-            return source;
-        }
-
-        public static string FormatLabel(EPatchType patchType, EnhancerConfig.PatchEntry patch)
-        {
-            return string.IsNullOrEmpty(patch.Name) ? patchType.ToString() : $"{patchType} -> {patch.Name}";
-        }
-
-        public static bool CanSearchFile(string filePath, EnhancerConfig.PatchEntry patch)
-        {
-            if (patch.CandidateFileNames == null || patch.CandidateFileNames.Length == 0)
-            {
-                return true;
-            }
-
-            string fileName = Path.GetFileName(filePath);
-            return patch.CandidateFileNames.Any(candidate => fileName.Equals(candidate, StringComparison.OrdinalIgnoreCase));
-        }
-
-        private static bool ContainsAny(string source, string[] hints)
-        {
-            return hints != null && hints.Any(hint => source.IndexOf(hint, StringComparison.Ordinal) >= 0);
+            return PatchPayload.ApplyEdits(source, edits.ToArray());
         }
     }
 }
