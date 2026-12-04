@@ -1,2 +1,3 @@
-import { test } from "vitest";
-test("skip docs check", () => {});
+import { test } from 'vitest';
+
+test('skip-docs-check', () => {});
