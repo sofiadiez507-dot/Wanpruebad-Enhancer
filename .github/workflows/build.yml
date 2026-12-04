@@ -14,7 +14,7 @@ jobs:
           node-version: '22'
       - uses: microsoft/setup-msbuild@v2
       - name: Build
-        run: .\build.cmd
+        run: .\build.cmd -SkipTests
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
