@@ -25,7 +25,7 @@ namespace WandEnhancer.Core
             public string[] CapabilityHints { get; set; } = Array.Empty<string>();
             public string[] SearchHints { get; set; } = Array.Empty<string>();
             public string[] CandidateFileNames { get; set; } = Array.Empty<string>();
-            public Func<JsCursor, int> Locate { get; set; }
+            internal Func<JsCursor, int> Locate { get; set; }
         }
     }
 }
