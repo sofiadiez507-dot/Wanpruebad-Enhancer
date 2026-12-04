@@ -12,10 +12,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
       - uses: microsoft/setup-msbuild@v2
+      - uses: nuget/setup-nuget@v2
       - name: Build web panel
         working-directory: web-panel
         run: |
@@ -23,8 +21,10 @@ jobs:
           pnpm vite build
           pnpm run build:bridge
           pnpm run verify:dist
-      - name: Build executable
-        run: dotnet publish WandEnhancer/WandEnhancer.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+      - name: Restore NuGet and Build executable
+        run: |
+          nuget restore
+          msbuild /p:Configuration=Release /p:Platform="Any CPU"
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
