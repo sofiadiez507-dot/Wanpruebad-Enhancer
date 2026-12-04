@@ -4,8 +4,13 @@ using WandEnhancer.Core.Js;
 
 namespace WandEnhancer.Core
 {
-    public static class JavaScriptPatchApplier
+    public class JavaScriptPatchApplier
     {
+        public string ApplyPatches(string source, IEnumerable<EnhancerConfig.PatchEntry> patches)
+        {
+            return Apply(source, patches);
+        }
+
         public static string Apply(string source, IEnumerable<EnhancerConfig.PatchEntry> patches)
         {
             if (string.IsNullOrEmpty(source) || patches == null)
