@@ -1,16 +1,27 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 using WandEnhancer.Core.Patching.Shared;
 
 namespace WandEnhancer.Core.Patching.Strategies.Supervised
 {
     public class MemoryFuseApplicator : IFuseApplicator
     {
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool QueryFullProcessImageName(IntPtr hProcess, int dwFlags, StringBuilder lpExeName, ref int lpdwSize);
+
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool ReadProcessMemory(IntPtr hProcess, IntPtr lpBaseAddress, byte[] lpBuffer, int dwSize, out IntPtr lpNumberOfBytesRead);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool WriteProcessMemory(IntPtr hProcess, IntPtr lpBaseAddress, byte[] lpBuffer, int nSize, out IntPtr lpNumberOfBytesWritten);
+
+        private static string ResolveExecutablePath(IntPtr processHandle)
+        {
+            var sb = new StringBuilder(1024);
+            int size = sb.Capacity;
+            return QueryFullProcessImageName(processHandle, 0, sb, ref size) ? sb.ToString() : null;
+        }
 
         public bool ClearIn(IntPtr processHandle, long baseAddress, IntPtr moduleHandle, out string error)
         {
@@ -23,7 +34,7 @@ namespace WandEnhancer.Core.Patching.Strategies.Supervised
 
             try
             {
-                string exePath = ProcessInfo.GetExecutablePath(processHandle);
+                string exePath = ResolveExecutablePath(processHandle);
                 if (string.IsNullOrEmpty(exePath))
                 {
                     error = "Unable to resolve process executable path.";
