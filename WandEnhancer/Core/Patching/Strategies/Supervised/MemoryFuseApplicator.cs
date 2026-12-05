@@ -11,10 +11,10 @@ namespace WandEnhancer.Core.Patching.Strategies.Supervised
         private static extern bool QueryFullProcessImageName(IntPtr hProcess, int dwFlags, StringBuilder lpExeName, ref int lpdwSize);
 
         [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool ReadProcessMemory(IntPtr hProcess, IntPtr lpBaseAddress, byte[] lpBuffer, int dwSize, out IntPtr lpNumberOfBytesRead);
+        private static extern bool ReadProcessMemory(IntPtr hProcess, IntPtr lpBaseAddress, byte[] lpBuffer, UIntPtr nSize, out UIntPtr lpNumberOfBytesRead);
 
         [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool WriteProcessMemory(IntPtr hProcess, IntPtr lpBaseAddress, byte[] lpBuffer, int nSize, out IntPtr lpNumberOfBytesWritten);
+        private static extern bool WriteProcessMemory(IntPtr hProcess, IntPtr lpBaseAddress, byte[] lpBuffer, UIntPtr nSize, out UIntPtr lpNumberOfBytesWritten);
 
         private static string ResolveExecutablePath(IntPtr processHandle)
         {
@@ -49,7 +49,7 @@ namespace WandEnhancer.Core.Patching.Strategies.Supervised
                 long headerAddr = targetAddr - ElectronFuseWire.MatchLength;
 
                 byte[] buffer = new byte[ElectronFuseWire.MatchLength + 4];
-                if (!ReadProcessMemory(processHandle, new IntPtr(headerAddr), buffer, buffer.Length, out _))
+                if (!ReadProcessMemory(processHandle, new IntPtr(headerAddr), buffer, (UIntPtr)buffer.Length, out _))
                 {
                     error = "ReadProcessMemory failed.";
                     return false;
@@ -66,7 +66,7 @@ namespace WandEnhancer.Core.Patching.Strategies.Supervised
                 }
 
                 byte[] patchByte = new byte[] { (byte)ElectronFuseWire.StateRemoved };
-                if (!WriteProcessMemory(processHandle, new IntPtr(targetAddr), patchByte, patchByte.Length, out _))
+                if (!WriteProcessMemory(processHandle, new IntPtr(targetAddr), patchByte, (UIntPtr)patchByte.Length, out _))
                 {
                     error = "WriteProcessMemory failed.";
                     return false;
