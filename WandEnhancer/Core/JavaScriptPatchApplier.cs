@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using WandEnhancer.Core.Js;
 using WandEnhancer.Models;
 
@@ -16,7 +15,7 @@ namespace WandEnhancer.Core
             _config = config;
         }
 
-        public static bool CanSearchFile(string fileName)
+        public static bool CanSearchFile(string fileName, object targetOrFilter = null)
         {
             if (string.IsNullOrEmpty(fileName))
                 return false;
@@ -26,66 +25,16 @@ namespace WandEnhancer.Core
                 || fileName.EndsWith(".mjs", StringComparison.OrdinalIgnoreCase);
         }
 
-        public static bool CanSearchFile(string fileName, object targetOrFilter)
-        {
-            return CanSearchFile(fileName);
-        }
-
-        public static string FormatLabel(EnhancerConfig.PatchEntry patch)
-        {
-            if (patch == null)
-                return string.Empty;
-
-            return !string.IsNullOrEmpty(patch.Id) ? patch.Id : (patch.Pattern ?? "patch");
-        }
-
         public static string FormatLabel(EPatchType patchType, EnhancerConfig.PatchEntry patch)
         {
-            string label = FormatLabel(patch);
+            string label = patch == null
+                ? string.Empty
+                : (!string.IsNullOrEmpty(patch.Id) ? patch.Id : (patch.Pattern ?? "patch"));
+
             return string.IsNullOrEmpty(label) ? patchType.ToString() : $"{patchType}: {label}";
         }
 
-        public static string FormatLabel(string id, string description = null)
-        {
-            return string.IsNullOrEmpty(description) ? (id ?? string.Empty) : $"{id}: {description}";
-        }
-
-        public string ApplyPatches(string source, IEnumerable<EnhancerConfig.PatchEntry> patches)
-        {
-            return Apply(source, patches);
-        }
-
         public string Apply(string source, string fileName, EnhancerConfig.PatchEntry patch, object context, out string detail)
-        {
-            detail = null;
-            if (string.IsNullOrEmpty(source) || patch == null)
-                return source;
-
-            string updated = ApplySingle(source, patch, out detail);
-            return updated;
-        }
-
-        public string Apply(string source, string fileName, EnhancerConfig.PatchEntry patch, object context, out bool applied)
-        {
-            string updated = ApplySingle(source, patch, out _);
-            applied = !ReferenceEquals(updated, source) && updated != source;
-            return updated;
-        }
-
-        public static string Apply(string source, IEnumerable<EnhancerConfig.PatchEntry> patches)
-        {
-            if (string.IsNullOrEmpty(source) || patches == null)
-                return source;
-
-            string result = source;
-            foreach (var patch in patches)
-            {
-                result = ApplySingle(result, patch, out _);
-            }
-            return result;
-        }
-
-        private static string ApplySingle(string source, EnhancerConfig.PatchEntry patch, out string detail)
         {
             detail = null;
             if (string.IsNullOrEmpty(source) || patch == null)
@@ -108,7 +57,7 @@ namespace WandEnhancer.Core
                 string updated = source.Substring(0, offset) + replacement + source.Substring(offset + patch.Pattern.Length);
                 patch.Applied = true;
                 patch.IsResolved = true;
-                detail = $"Applied {FormatLabel(patch)} at offset {offset}";
+                detail = $"Applied {FormatLabel(EPatchType.Asar, patch)} at offset {offset}";
                 return updated;
             }
 
