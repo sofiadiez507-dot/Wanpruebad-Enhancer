@@ -1,36 +1,31 @@
+using System;
 using System.Collections.Generic;
+using WandEnhancer.Core.Js;
+using WandEnhancer.Models;
 
-namespace WandEnhancer.Models
+namespace WandEnhancer.Core
 {
-    public enum EPatchType
+    public class EnhancerConfig : Dictionary<EPatchType, EnhancerConfig.PatchEntry[]>
     {
-        ActivatePro = 1,
-        DisableUpdates = 2,
-        DevToolsOnF12 = 8,
-        RemoteWebPanelPreview = 16
-    }
+        private static readonly EnhancerConfig _instance = new EnhancerConfig();
+        public static EnhancerConfig GetInstance() => _instance;
 
-    public enum EPatchStrategy
-    {
-        // Zero is the legacy default: configs written before this field existed were supervised.
-        Supervised = 0,
-        Static = 1
-    }
+        public bool AutoPatch { get; set; }
+        public string SelectedPatch { get; set; } = string.Empty;
 
-    public sealed class PatchConfig
-    {
-        public HashSet<EPatchType> PatchTypes { get; set; }
-
-        /// <summary>
-        /// How the fuse is defeated. Left at the zero value (<see cref="EPatchStrategy.Supervised"/>)
-        /// so a config saved before this field existed still launches the way it was patched; the UI
-        /// picks <see cref="EPatchStrategy.Static"/> for new patches.
-        /// </summary>
-        public EPatchStrategy Strategy { get; set; }
-
-        public List<string> CustomScriptPaths { get; set; } = new List<string>();
-
-        /// <summary>When set, the launcher re-applies the saved patch selection after a Wand update.</summary>
-        public bool AutoApplyAfterUpdate { get; set; }
+        public class PatchEntry
+        {
+            public string Id { get; set; } = string.Empty;
+            public string Name { get; set; } = string.Empty;
+            public string Pattern { get; set; } = string.Empty;
+            public string Replacement { get; set; } = string.Empty;
+            public bool Applied { get; set; }
+            public bool IsResolved { get; set; }
+            public bool CapabilityDetected { get; set; }
+            public string[] CapabilityHints { get; set; } = Array.Empty<string>();
+            public string[] SearchHints { get; set; } = Array.Empty<string>();
+            public string[] CandidateFileNames { get; set; } = Array.Empty<string>();
+            internal Func<JsCursor, int> Locate { get; set; }
+        }
     }
 }
