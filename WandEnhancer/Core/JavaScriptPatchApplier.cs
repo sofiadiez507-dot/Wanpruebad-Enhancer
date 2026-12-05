@@ -1,67 +1,81 @@
 using System;
+using System.IO;
+using System.Linq;
 using WandEnhancer.Core.Js;
 using WandEnhancer.Models;
 
 namespace WandEnhancer.Core
 {
-    public class JavaScriptPatchApplier
+    internal sealed class JavaScriptPatchApplier
     {
-        private readonly object _config;
+        private readonly Action<string, ELogType> _logger;
 
-        public JavaScriptPatchApplier() { }
-
-        public JavaScriptPatchApplier(object config)
+        public JavaScriptPatchApplier(Action<string, ELogType> logger)
         {
-            _config = config;
+            _logger = logger;
         }
 
-        public static bool CanSearchFile(string fileName, object targetOrFilter = null)
+        public string Apply(string fileName, string source, EnhancerConfig.PatchEntry patch, EPatchType patchType, out bool patchApplied)
         {
-            if (string.IsNullOrEmpty(fileName))
-                return false;
+            patchApplied = false;
+            if (patch.Applied || !CanSearchFile(fileName, patch))
+            {
+                return source;
+            }
 
-            return fileName.EndsWith(".js", StringComparison.OrdinalIgnoreCase)
-                || fileName.EndsWith(".cjs", StringComparison.OrdinalIgnoreCase)
-                || fileName.EndsWith(".mjs", StringComparison.OrdinalIgnoreCase);
+            patch.CapabilityDetected |= ContainsAny(source, patch.CapabilityHints);
+            if (!ContainsAny(source, patch.SearchHints))
+            {
+                return source;
+            }
+
+            string label = FormatLabel(patchType, patch);
+            JsEdit[] edits;
+            try
+            {
+                edits = patch.Locate(new JsCursor(source));
+            }
+            catch (Exception e)
+            {
+                throw new Exception($"[ENHANCER] [{label}] {e.Message}. The version may not be supported.", e);
+            }
+
+            if (edits == null || edits.Length == 0)
+            {
+                return source;
+            }
+
+            _logger($"[ENHANCER] [{label}] Found target in: {Path.GetFileName(fileName)}", ELogType.Info);
+            foreach (var edit in edits.OrderByDescending(edit => edit.Start))
+            {
+                source = edit.ApplyTo(source);
+            }
+
+            _logger($"[ENHANCER] [{label}] Patch applied", ELogType.Success);
+            patch.Applied = true;
+            patchApplied = true;
+            return source;
         }
 
         public static string FormatLabel(EPatchType patchType, EnhancerConfig.PatchEntry patch)
         {
-            string label = patch == null
-                ? string.Empty
-                : (!string.IsNullOrEmpty(patch.Id) ? patch.Id : (patch.Pattern ?? "patch"));
-
-            return string.IsNullOrEmpty(label) ? patchType.ToString() : $"{patchType}: {label}";
+            return string.IsNullOrEmpty(patch.Name) ? patchType.ToString() : $"{patchType} -> {patch.Name}";
         }
 
-        public string Apply(string source, string fileName, EnhancerConfig.PatchEntry patch, object context, out bool applied)
+        public static bool CanSearchFile(string filePath, EnhancerConfig.PatchEntry patch)
         {
-            applied = false;
-            if (string.IsNullOrEmpty(source) || patch == null)
-                return source;
-
-            int offset = -1;
-            if (patch.Locate != null)
+            if (patch.CandidateFileNames == null || patch.CandidateFileNames.Length == 0)
             {
-                var cursor = new JsCursor(source);
-                offset = patch.Locate(cursor);
-            }
-            else if (!string.IsNullOrEmpty(patch.Pattern))
-            {
-                offset = source.IndexOf(patch.Pattern, StringComparison.Ordinal);
+                return true;
             }
 
-            if (offset >= 0 && !string.IsNullOrEmpty(patch.Pattern) && offset + patch.Pattern.Length <= source.Length)
-            {
-                string replacement = patch.Replacement ?? string.Empty;
-                string updated = source.Substring(0, offset) + replacement + source.Substring(offset + patch.Pattern.Length);
-                patch.Applied = true;
-                patch.IsResolved = true;
-                applied = true;
-                return updated;
-            }
+            string fileName = Path.GetFileName(filePath);
+            return patch.CandidateFileNames.Any(candidate => fileName.Equals(candidate, StringComparison.OrdinalIgnoreCase));
+        }
 
-            return source;
+        private static bool ContainsAny(string source, string[] hints)
+        {
+            return hints != null && hints.Any(hint => source.IndexOf(hint, StringComparison.Ordinal) >= 0);
         }
     }
 }
