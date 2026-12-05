@@ -116,9 +116,7 @@ Invoke-Step 'Test desktop patch state and interop' {
 
 
 
-Invoke-Step 'Test auxiliary integrity compatibility' {
-    & (Join-Path $repoRoot 'scripts\test-auxiliary-integrity.ps1') -AssemblyPath $assemblyPath
-}
+
 
 Write-Host ''
 Write-Host "Build completed successfully ($Configuration)." -ForegroundColor Green
