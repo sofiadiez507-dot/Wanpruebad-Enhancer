@@ -34,9 +34,9 @@ namespace WandEnhancer.Core
             return string.IsNullOrEmpty(label) ? patchType.ToString() : $"{patchType}: {label}";
         }
 
-        public string Apply(string source, string fileName, EnhancerConfig.PatchEntry patch, object context, out string detail)
+        public string Apply(string source, string fileName, EnhancerConfig.PatchEntry patch, object context, out bool applied)
         {
-            detail = null;
+            applied = false;
             if (string.IsNullOrEmpty(source) || patch == null)
                 return source;
 
@@ -57,7 +57,7 @@ namespace WandEnhancer.Core
                 string updated = source.Substring(0, offset) + replacement + source.Substring(offset + patch.Pattern.Length);
                 patch.Applied = true;
                 patch.IsResolved = true;
-                detail = $"Applied {FormatLabel(EPatchType.Asar, patch)} at offset {offset}";
+                applied = true;
                 return updated;
             }
 
